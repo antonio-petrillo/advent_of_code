@@ -1,0 +1,83 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <string.h>
+#include <assert.h>
+#include <inttypes.h>
+#include <errno.h>
+#include <stdarg.h>
+
+
+#define DefArray(T)                             \
+  struct Array_of_##T {                         \
+    bool is_heap_allocated;                     \
+    int size;                                   \
+    T* arr;                                     \
+  }
+
+DefArray(char);
+DefArray(int);
+DefArray(float);
+
+#define Array(T) struct Array_of_##T
+
+// mutable array
+Array(char) read_entire_file(const char *filename) {
+  printf("file: %s\n", filename);
+  FILE *fp = fopen(filename, "rb");
+  if (!fp) {
+    fprintf(stderr, "Error fopen: %s", strerror(errno));
+    exit(1);
+  }
+
+  fseek(fp, 0, SEEK_END);
+  long size = ftell(fp);
+  rewind(fp);
+
+  char *backing = calloc(size + 1, sizeof(char));
+  assert(backing);
+
+  size_t last = fread(backing, 1, (size_t) size, fp);
+
+  fclose(fp);
+  backing[last] = 0;
+
+  Array(char) arr = {
+    .size = size,
+    .is_heap_allocated = true,
+    .arr = backing,
+  };
+
+  return arr;
+}
+
+Array(char) read_input_for_day(int day) {
+  assert(day >= 1 && day <= 25);
+#ifdef TEST_MODE
+  char filename[] = "dayXXtest.txt";
+  filename[3] = (day / 10) + '0';
+  filename[4] = (day % 10) + '0';
+#else
+  char filename[] = "dayXX.txt";
+  filename[3] = (day / 10) + '0';
+  filename[4] = (day % 10) + '0';
+#endif
+  return read_entire_file(filename);
+}
+
+#define SOL1(day, fmt, ...) printf("Solution part 1 day " #day " "fmt , __VA_ARGS__)
+#define SOL2(day, fmt, ...) printf("Solution part 2 day " #day " "fmt , __VA_ARGS__)
+
+
+#if defined(_WIN32) || defined(_WIN64)
+
+#define WINDOWS
+#define NEWLINE "\r\n"
+#define NEWLINE_LEN 2
+
+#else
+
+#define NEWLINE "\n"
+#define NEWLINE_LEN 1
+
+#endif
