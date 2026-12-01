@@ -3,3 +3,13 @@
 
 * Solutions for [[https://adventofcode.com/][Advent of Code]] challenges
 * DONE 2015 
+* TODO 2016
+* TODO 2017
+* TODO 2018
+* TODO 2019
+* TODO 2020
+* TODO 2021
+* TODO 2022
+* TODO 2023
+* TODO 2024
+* TODO 2026

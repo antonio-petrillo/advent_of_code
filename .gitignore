@@ -1,2 +1,6 @@
 *.txt
 *.exe
+*.ilk
+*.pdb
+*.rdi
+*.out
