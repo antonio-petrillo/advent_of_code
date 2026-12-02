@@ -1,4 +1,4 @@
-#define TEST_MODE
+/* #define TEST_MODE */
 #include "prelude.c"
 
 typedef enum {
@@ -52,6 +52,8 @@ const char *waypoint_to_str(Waypoint wp) {
   default:
     assert(0 && "unknown waypoint");
   }
+  assert(0 && "unreachable");
+  #undef CASE
   return NULL;
 }
 
@@ -64,6 +66,14 @@ Waypoint next_pos(int counts[WAYPOINT_COUNT], Waypoint pos) {
     if ( x == WAYPOINT_COUNT) break;
   }
   return next;
+}
+
+int waypoint_distance(Waypoint w1, Waypoint w2) {
+  if (w2 > w1) {
+    return (int)(w2 - w1);
+  } else {
+    return (int)(w2 - w1 + WAYPOINT_COUNT);
+  }
 }
 
 int main() {
@@ -79,11 +89,8 @@ int main() {
 
       Waypoint waypoint = char_to_waypoint(ch);
 
-      if (waypoint > pos) {
-        distance += (int)(waypoint - pos);
-      } else {
-        distance += (int)(waypoint + 1 + VIOLET - pos);
-      }
+
+      distance += waypoint_distance(pos, waypoint);
 
       pos = waypoint;
     }
@@ -95,7 +102,6 @@ int main() {
     int counts[WAYPOINT_COUNT];
     memset(counts, 0, sizeof(counts));
 
-    Waypoint pos = char_to_waypoint(input.arr[0]);
 
     for (int i = 0; i < input.size; i++) {
       char ch = input.arr[i];
@@ -105,7 +111,30 @@ int main() {
       counts[waypoint]++;
     }
 
-    int distance = 0;
+
+    /* NOTE(nto):
+     * The robot always start at waypoint RED, hence if there is one RED
+     * instruction it jump +6, it is in an edge case from the algorithm below.
+     *
+     * Although I could have used WAYPOINT_COUNT directly since in the puzzle
+     * input there is at least a 'r', but with this I pass all the provided
+     * examples.
+     */
+    int distance = counts[RED] > 0 ? WAYPOINT_COUNT : 0;
+    Waypoint pos = RED;
+    while (true) {
+      distance += (counts[pos] - 1) * WAYPOINT_COUNT;
+
+      Waypoint next = pos;
+      do {
+        next = mod(next - 1, WAYPOINT_COUNT);
+      } while (counts[next] <= 0);
+
+      if (next == RED) break;
+
+      distance += waypoint_distance(pos, next);
+      pos = next;
+    }
 
     SOL2(2, "distance traveled = %d\n", distance);
   }

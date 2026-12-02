@@ -55,14 +55,18 @@ Array(char) read_input_for_day(int day) {
   assert(day >= 1 && day <= 25);
 #ifdef TEST_MODE
   char filename[] = "dayXXtest.txt";
-  filename[3] = (day / 10) + '0';
-  filename[4] = (day % 10) + '0';
 #else
   char filename[] = "dayXX.txt";
+#endif
   filename[3] = (day / 10) + '0';
   filename[4] = (day % 10) + '0';
+  Array(char) input =  read_entire_file(filename);
+#ifdef TEST_MODE
+  int size = input.size;
+  while (size > 0 && (input.arr[size - 1] == '\n' || input.arr[size - 1] == '\r')) size--;
+  printf(" test input: '%.*s'\n", size, input.arr);
 #endif
-  return read_entire_file(filename);
+  return input;
 }
 
 #define SOL1(day, fmt, ...) printf("Solution part 1 day " #day " "fmt , __VA_ARGS__)
@@ -81,3 +85,7 @@ Array(char) read_input_for_day(int day) {
 #define NEWLINE_LEN 1
 
 #endif
+
+int mod(int a, int b) {
+  return ((a % b) + b) % b;
+}
