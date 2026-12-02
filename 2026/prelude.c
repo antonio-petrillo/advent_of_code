@@ -9,19 +9,19 @@
 
 
 #define DefArray(T)                             \
-  struct Array_of_##T {                         \
+  typedef struct {                              \
     bool is_heap_allocated;                     \
     int size;                                   \
-    T* arr;                                     \
-  }
+    const T* arr;                               \
+  } Array_of_##T;
 
 DefArray(char);
 DefArray(int);
 DefArray(float);
 
-#define Array(T) struct Array_of_##T
+#define Array(T) Array_of_##T
+typedef Array_of_char String;
 
-// mutable array
 Array(char) read_entire_file(const char *filename) {
   printf("file: %s\n", filename);
   FILE *fp = fopen(filename, "rb");
@@ -69,6 +69,11 @@ Array(char) read_input_for_day(int day) {
   return input;
 }
 
+Array(char) inline_input(const char *str) {
+  Array(char) arr = {false, strlen(str) + 1, str};
+  return arr;
+}
+
 #define SOL1(day, fmt, ...) printf("Solution day " #day " part 1: " fmt , __VA_ARGS__)
 #define SOL2(day, fmt, ...) printf("Solution day " #day " part 2: " fmt , __VA_ARGS__)
 
@@ -81,6 +86,7 @@ Array(char) read_input_for_day(int day) {
 
 #else
 
+#define UNIX
 #define NEWLINE "\n"
 #define NEWLINE_LEN 1
 
