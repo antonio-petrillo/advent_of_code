@@ -69,8 +69,8 @@ Array(char) read_input_for_day(int day) {
   return input;
 }
 
-#define SOL1(day, fmt, ...) printf("Solution part 1 day " #day " "fmt , __VA_ARGS__)
-#define SOL2(day, fmt, ...) printf("Solution part 2 day " #day " "fmt , __VA_ARGS__)
+#define SOL1(day, fmt, ...) printf("Solution day " #day " part 1: " fmt , __VA_ARGS__)
+#define SOL2(day, fmt, ...) printf("Solution day " #day " part 2: " fmt , __VA_ARGS__)
 
 
 #if defined(_WIN32) || defined(_WIN64)

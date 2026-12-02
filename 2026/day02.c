@@ -40,40 +40,12 @@ Waypoint char_to_waypoint(char ch) {
   return waypoint;
 }
 
-const char *waypoint_to_str(Waypoint wp) {
-#define CASE(c) case c: return #c
-  switch (wp) {
-    CASE(RED);
-    CASE(ORANGE);
-    CASE(YELLOW);
-    CASE(GREEN);
-    CASE(BLUE);
-    CASE(VIOLET);
-  default:
-    assert(0 && "unknown waypoint");
-  }
-  assert(0 && "unreachable");
-  #undef CASE
-  return NULL;
-}
-
-Waypoint next_pos(int counts[WAYPOINT_COUNT], Waypoint pos) {
-  Waypoint next = (pos - 1) % WAYPOINT_COUNT;
-  int x = 0;
-  while (counts[next] < 0) {
-    next = (pos - 1) % WAYPOINT_COUNT;
-    x++;
-    if ( x == WAYPOINT_COUNT) break;
-  }
-  return next;
-}
-
 int waypoint_distance(Waypoint w1, Waypoint w2) {
-  if (w2 > w1) {
-    return (int)(w2 - w1);
-  } else {
-    return (int)(w2 - w1 + WAYPOINT_COUNT);
+  int dist = (int)(w2 - w1);
+  if (w2 <= w1) {
+    dist += (int)WAYPOINT_COUNT;
   }
+  return dist;
 }
 
 int main() {
@@ -110,7 +82,6 @@ int main() {
 
       counts[waypoint]++;
     }
-
 
     /* NOTE(nto):
      * The robot always start at waypoint RED, hence if there is one RED
