@@ -21,6 +21,18 @@ Board_Iterator init_iterator(Array(char) b, int size) {
 }
 
 int pos_to_index(Pos pos, int size) {
+  /* NOTE(nto):
+   * The check on (pos.x < 0 || pos.y < 0) is unnecessary in theory.
+   * I need it because I didn't remove the newline from the board,
+   * there is an edge case in which the addition of 'NEWLINE_LEN'
+   * causes a false positive and give a bad solution down the line.
+   *
+   * NOTE(nto):
+   * I still prefer this so I don't have to pack the input or manage
+   * more memory than what I have, at the end is just an exercise.
+   */
+
+  if (pos.x < 0 || pos.y < 0) return -1;
   return pos.y * (size + NEWLINE_LEN) + pos.x;
 }
 
@@ -73,20 +85,21 @@ bool next_until_newline(Board_Iterator *bi, char *ch, Pos *pos) {
   return true;
 }
 
-bool check_points(Array(char) arr, Pos pos, int size, int side) {
-  int top_left = pos_to_index(pos, size);
+bool check_points(Array(char) arr, Pos pos, int size, Pos delta) {
   Pos _pos = pos;
-  _pos.x += side;
+  int top_left = pos_to_index(_pos, size);
+  _pos.x += delta.x; _pos.y += delta.y;
   int top_right = pos_to_index(_pos, size);
-  _pos.y += side;
+  _pos.x -= delta.y; _pos.y += delta.x;
   int bottom_right = pos_to_index(_pos, size);
-  _pos.x -= side;
+  _pos.x -= delta.x; _pos.y -= delta.y;
   int bottom_left = pos_to_index(_pos, size);
 
   if (top_left >= arr.size
-      || top_right >= arr.size
-      || bottom_left >= arr.size
-      || bottom_right >= arr.size) {
+      || top_right < 0 || top_right >= arr.size
+      || bottom_right < 0 || bottom_right >= arr.size
+      || bottom_left < 0 || bottom_left >= arr.size
+     ) {
     return false;
   }
 
@@ -124,9 +137,9 @@ int main() {
         }
         assert(ch == '#');
 
-        int side = next_tree.x - pos.x;
+        Pos delta  = (Pos){next_tree.x - pos.x, next_tree.y - pos.y};
 
-        if (check_points(input, pos, board_size, side)) {
+        if (check_points(input, pos, board_size, delta)) {
           squares++;
         }
       }
@@ -134,8 +147,52 @@ int main() {
     SOL1(3, "squares: %d\n", squares);
   }
 
+  /* NOTE(nto):
+   * Possible optimizatios:
+   *
+   * Given a position (x, y) on a board the cells to check for squares
+   * not aligned can be only on the sub board ([x:], [y:]), I already
+   * do this optimization with a lazy trick, see #1.
+   * subboard.
+   *
+   * From a given position (x, y) I can calculate a stopping criteria
+   * so I can quit early on the inner loop, this don't change the
+   * complexity of the algorithm but in practice can be a noticeable
+   * speedup.
+   */
   { // part 2
+    char ch = 0; Pos pos = {0};
+    Board_Iterator bi = init_iterator(input, board_size);
+    int squares = 0;
+    while (next(&bi, &ch, &pos)) {
+      if (ch == '.') {
+        continue;
+      }
+      assert(ch == '#');
+
+      Pos next_tree = {0};
+      Board_Iterator sub_iterator = bi;
+
+      while (next(&sub_iterator, &ch, &next_tree)) {
+        if (ch == '.') {
+          continue;
+        }
+        assert(ch == '#');
+        // #1 Lazy trick
+        if (next_tree.x <= pos.x) {
+          sub_iterator.pos.x = pos.x + 1;
+         continue;
+        }
+
+        Pos delta  = (Pos){next_tree.x - pos.x, next_tree.y - pos.y};
+
+        if (check_points(input, pos, board_size, delta)) {
+          squares++;
+        }
+      }
+    }
+    SOL2(3, "squares: %d\n", squares);
   }
-  
+
   return 0;
 }
