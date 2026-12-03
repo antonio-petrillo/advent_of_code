@@ -43,8 +43,8 @@ Array(char) read_entire_file(const char *filename) {
   backing[last] = 0;
 
   Array(char) arr = {
-    .size = size,
     .is_heap_allocated = true,
+    .size = size,
     .arr = backing,
   };
 
@@ -64,7 +64,7 @@ Array(char) read_input_for_day(int day) {
 #ifdef TEST_MODE
   int size = input.size;
   while (size > 0 && (input.arr[size - 1] == '\n' || input.arr[size - 1] == '\r')) size--;
-  printf(" test input: '%.*s'\n", size, input.arr);
+  printf("test input:\n%.*s\n", size, input.arr);
 #endif
   return input;
 }
