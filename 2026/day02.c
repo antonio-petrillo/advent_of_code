@@ -67,7 +67,7 @@ int main() {
       pos = waypoint;
     }
 
-    SOL1(2, "distance traveled = %d\n", distance);
+    SOL1(02, "distance traveled = %d\n", distance);
   }
 
   { // part 2
@@ -107,7 +107,7 @@ int main() {
       pos = next;
     }
 
-    SOL2(2, "distance traveled = %d\n", distance);
+    SOL2(02, "distance traveled = %d\n", distance);
   }
 
   return 0;

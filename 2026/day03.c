@@ -1,8 +1,6 @@
 /* #define TEST_MODE */
 #include "prelude.c"
 
-typedef struct { int x, y; } Pos;
-
 typedef struct {
   Array(char) b;
   int size;
@@ -144,7 +142,7 @@ int main() {
         }
       }
     }
-    SOL1(3, "squares: %d\n", squares);
+    SOL1(03, "squares: %d\n", squares);
   }
 
   /* NOTE(nto):
@@ -153,12 +151,11 @@ int main() {
    * Given a position (x, y) on a board the cells to check for squares
    * not aligned can be only on the sub board ([x:], [y:]), I already
    * do this optimization with a lazy trick, see #1.
-   * subboard.
    *
    * From a given position (x, y) I can calculate a stopping criteria
    * so I can quit early on the inner loop, this don't change the
-   * complexity of the algorithm but in practice can be a noticeable
-   * speedup.
+   * complexity of the algorithm but in practice it can be a
+   *  noticeable speedup.
    */
   { // part 2
     char ch = 0; Pos pos = {0};
@@ -191,7 +188,7 @@ int main() {
         }
       }
     }
-    SOL2(3, "squares: %d\n", squares);
+    SOL2(03, "squares: %d\n", squares);
   }
 
   return 0;

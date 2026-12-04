@@ -71,7 +71,7 @@ int main() {
       cost += compute_cost(&substr, &line);
     }
 
-    SOL1(4, "cost: %d\n", cost);
+    SOL1(04, "cost: %d\n", cost);
   }
 
   { // part 2
@@ -105,7 +105,7 @@ int main() {
     };
 
     int cost = compute_cost(&substr, &packed_input);
-    SOL2(4, "cost: %d\n", cost);
+    SOL2(04, "cost: %d\n", cost);
   }
 
   return 0;
