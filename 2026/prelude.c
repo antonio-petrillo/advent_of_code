@@ -91,7 +91,14 @@ Line_Iterator init_line_iterator(Array(char) lines) {
   return li;
 }
 
-// NOTE(nto): I assume that the buffer is big enough to hold the data
+/* NOTE(nto):
+ * I assume that the buffer is big enough to hold the data.
+ *
+ * Maybe I should provide a different API, the line should not be mutated,
+ * hence I can return a pointer at line start and set the length into the str.
+ * The problem is that I can't set the '\0' at the end because I will
+ * overwrite the unreaded data.
+ */
 bool next_line(Line_Iterator *li, String *str, int max_capacity) {
   assert(!li->exhausted);
 
@@ -115,8 +122,10 @@ bool next_line(Line_Iterator *li, String *str, int max_capacity) {
   return true;
 }
 
-#define SOL1(day, fmt, ...) printf("Solution day " #day " part 1: " fmt , __VA_ARGS__)
-#define SOL2(day, fmt, ...) printf("Solution day " #day " part 2: " fmt , __VA_ARGS__)
+#define SOL1(day, fmt, ...) \
+  printf("Solution day " #day " part 1: " fmt , __VA_ARGS__)
+#define SOL2(day, fmt, ...) \
+  printf("Solution day " #day " part 2: " fmt , __VA_ARGS__)
 
 #if defined(_WIN32) || defined(_WIN64)
 

@@ -78,6 +78,7 @@ int main() {
     char *backing = calloc(input.size, sizeof(char));
     assert(backing);
     int idx = 0;
+    // NOTE(nto): pack input into a single barcode
     for (int i = 0; i < input.size; i++) {
       char ch = input.arr[i];
       if (ch != '\r' && ch != '\n') {
