@@ -12,7 +12,7 @@
   typedef struct {                              \
     bool is_heap_allocated;                     \
     int size;                                   \
-    const T* arr;                               \
+    T* arr;                               \
   } Array_of_##T;
 
 DefArray(char);
@@ -69,14 +69,54 @@ Array(char) read_input_for_day(int day) {
   return input;
 }
 
-Array(char) inline_input(const char *str) {
+Array(char) inline_input(char *str) {
   Array(char) arr = {false, strlen(str) + 1, str};
   return arr;
 }
 
+typedef struct { int x, y; } Pos;
+
+typedef struct {
+  bool exhausted;
+  int index;
+  Array(char) lines;
+} Line_Iterator;
+
+Line_Iterator init_line_iterator(Array(char) lines) {
+  Line_Iterator li = {
+    .exhausted = false,
+    .lines = lines,
+    .index = 0,
+  };
+  return li;
+}
+
+// NOTE(nto): I assume that the buffer is big enough to hold the data
+bool next_line(Line_Iterator *li, String *str, int max_capacity) {
+  assert(!li->exhausted);
+
+  if (li->index >= li->lines.size || li->lines.arr[li->index] == '\0') {
+    li->exhausted = true;
+    return false;
+  }
+
+  const char *start = &li->lines.arr[li->index];
+  while (li->index < li->lines.size) {
+    char ch = li->lines.arr[li->index++];
+    if (ch == '\r' || ch == '\n') {
+      break;
+    }
+  }
+  int size = (int)(&li->lines.arr[li->index] - start);
+  assert(size <= max_capacity);
+  memcpy(str->arr, start, size - 1);
+  str->arr[size - 1] = 0;
+  str->size = size - 1; // don't count '\0' into size
+  return true;
+}
+
 #define SOL1(day, fmt, ...) printf("Solution day " #day " part 1: " fmt , __VA_ARGS__)
 #define SOL2(day, fmt, ...) printf("Solution day " #day " part 2: " fmt , __VA_ARGS__)
-
 
 #if defined(_WIN32) || defined(_WIN64)
 
