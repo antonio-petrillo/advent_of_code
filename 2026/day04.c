@@ -75,8 +75,7 @@ int main() {
   }
 
   { // part 2
-    char *backing = calloc(input.size, sizeof(char));
-    assert(backing);
+    char *backing = xcalloc(input.size, sizeof(char));
     int idx = 0;
     // NOTE(nto): pack input into a single barcode
     for (int i = 0; i < input.size; i++) {
@@ -94,8 +93,7 @@ int main() {
       .arr = backing,
     };
 
-    backing = calloc(idx, sizeof(char));
-    assert(backing);
+    backing = xcalloc(idx, sizeof(char));
     memcpy(backing, packed_input.arr, idx);
 
     String substr = {

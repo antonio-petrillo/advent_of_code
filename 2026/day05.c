@@ -173,8 +173,7 @@ void dfs(Array(Token) *tokens, Display start, Bit_Vector *bv) {
    * (if you bought pre july 2026 which I did) hence I allocate an overkill
    * stack
    */
-  Display *_mem = calloc(1000000000, sizeof(Display));
-  assert(_mem);
+  Display *_mem = xcalloc(1000000000, sizeof(Display));
 
   Array(int) stack = {
     .is_heap_allocated = true,

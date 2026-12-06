@@ -7,6 +7,33 @@
 #include <errno.h>
 #include <stdarg.h>
 
+void *xcalloc(size_t num_elems, size_t elem_size) {
+  void *ptr = calloc(num_elems, elem_size);
+  if (!ptr) {
+    perror("xcalloc failed");
+    exit(1);
+  }
+  return ptr;
+}
+
+void *xrealloc(void *ptr, size_t num_bytes) {
+  ptr = realloc(ptr, num_bytes);
+  if (!ptr) {
+    perror("xrealloc failed");
+    exit(1);
+  }
+  return ptr;
+}
+
+void *xmalloc(size_t num_bytes) {
+  void *ptr = malloc(num_bytes);
+  if (!ptr) {
+    perror("xmalloc failed");
+    exit(1);
+  }
+  return ptr;
+}
+
 #define SOL1(day, fmt, ...) \
   printf("Solution day " #day " part 1: " fmt , __VA_ARGS__)
 #define SOL2(day, fmt, ...) \
@@ -53,8 +80,7 @@ Array(char) read_entire_file(const char *filename) {
   long size = ftell(fp);
   rewind(fp);
 
-  char *backing = calloc(size + 1, sizeof(char));
-  assert(backing);
+  char *backing = xcalloc(size + 1, sizeof(char));
 
   size_t last = fread(backing, 1, (size_t) size, fp);
 
@@ -145,7 +171,11 @@ int mod(int a, int b) {
   return ((a % b) + b) % b;
 }
 
-#define MAX(x, y) ((x) < (y) ? (y) : (x))
+#define MAX(x, y) ((x) >= (y) ? (x) : (y))
+#define MIN(x, y) ((x) <= (y) ? (x) : (y))
+#define CLAMP_MAX(x, max) MIN((x), (max))
+#define CLAMP_MIN(x, min) MAX((x), (min))
+#define CLAMP(x, min, max) MAX(MIN((x), (max)), (min))
 
 DefArray(uint64_t);
 typedef Array(uint64_t) Bit_Vector;
@@ -156,8 +186,7 @@ typedef Array(uint64_t) Bit_Vector;
 
 Bit_Vector make_bit_vector(int num_of_elements) {
   int size = 1 + (num_of_elements / BIT_VECTOR_WORD);
-  uint64_t *backing = calloc(size, sizeof(uint64_t));
-  assert(backing);
+  uint64_t *backing = xcalloc(size, sizeof(uint64_t));
   Bit_Vector bv = {
     .arr = backing,
     .size = num_of_elements,
@@ -187,4 +216,46 @@ void clear_bit(Bit_Vector *bv, int index) {
 bool test_bit(Bit_Vector *bv, int index) {
   assert(index < bv->size);
   return (bv->arr[index >> BIT_VECTOR_SHIFT] & (((uint64_t) 1) << (index & BIT_VECTOR_MASK))) != 0;
+}
+
+
+/* NOTE(nto):
+ * I tried to avoid dynamic data structures up until day 06 but I can't came up with a strategy to predict
+ * how many adjacnets and number ther could be.
+ */
+
+typedef struct Buf_Hdr {
+    int len;
+    int cap;
+    char buf[];
+} Buf_Hdr;
+
+#define buf__hdr(b) ((Buf_Hdr *)((char *)(b) - offsetof(Buf_Hdr, buf)))
+
+#define buf_len(b) ((b) ? buf__hdr(b)->len : 0)
+#define buf_cap(b) ((b) ? buf__hdr(b)->cap : 0)
+#define buf_end(b) ((b) + buf_len(b))
+#define buf_sizeof(b) ((b) ? buf_len(b)*sizeof(*b) : 0)
+
+#define buf_free(b) ((b) ? (free(buf__hdr(b)), (b) = NULL) : 0)
+#define buf_fit(b, n) ((n) <= buf_cap(b) ? 0 : ((b) = buf__grow((b), (n), sizeof(*(b)))))
+#define buf_push(b, ...) (buf_fit((b), 1 + buf_len(b)), (b)[buf__hdr(b)->len++] = (__VA_ARGS__))
+#define buf_printf(b, ...) ((b) = buf__printf((b), __VA_ARGS__))
+#define buf_clear(b) ((b) ? buf__hdr(b)->len = 0 : 0)
+
+void *buf__grow(const void *buf, int new_len, int elem_size) {
+  assert(buf_cap(buf) <= (SIZE_MAX - 1) / 2);
+  int new_cap = CLAMP_MIN(2 * buf_cap(buf), MAX(new_len, 16));
+  assert(new_len <= new_cap);
+  assert(new_cap <= (SIZE_MAX - offsetof(Buf_Hdr, buf)) / elem_size);
+  int new_size = offsetof(Buf_Hdr, buf) + new_cap*elem_size;
+  Buf_Hdr *new_hdr;
+  if (buf) {
+    new_hdr = xrealloc(buf__hdr(buf), new_size);
+  } else {
+    new_hdr = xmalloc(new_size);
+    new_hdr->len = 0;
+  }
+  new_hdr->cap = new_cap;
+  return new_hdr->buf;
 }
