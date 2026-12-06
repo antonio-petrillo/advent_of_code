@@ -7,12 +7,31 @@
 #include <errno.h>
 #include <stdarg.h>
 
+#define SOL1(day, fmt, ...) \
+  printf("Solution day " #day " part 1: " fmt , __VA_ARGS__)
+#define SOL2(day, fmt, ...) \
+  printf("Solution day " #day " part 2: " fmt , __VA_ARGS__)
+
+#if defined(_WIN32) || defined(_WIN64)
+
+#define WINDOWS
+#define NEWLINE "\r\n"
+#define NEWLINE_LEN 2
+
+#else
+
+#define UNIX
+#define NEWLINE "\n"
+#define NEWLINE_LEN 1
+
+#endif
+
 
 #define DefArray(T)                             \
   typedef struct {                              \
     bool is_heap_allocated;                     \
     int size;                                   \
-    T* arr;                               \
+    T* arr;                                     \
   } Array_of_##T;
 
 DefArray(char);
@@ -122,25 +141,50 @@ bool next_line(Line_Iterator *li, String *str, int max_capacity) {
   return true;
 }
 
-#define SOL1(day, fmt, ...) \
-  printf("Solution day " #day " part 1: " fmt , __VA_ARGS__)
-#define SOL2(day, fmt, ...) \
-  printf("Solution day " #day " part 2: " fmt , __VA_ARGS__)
-
-#if defined(_WIN32) || defined(_WIN64)
-
-#define WINDOWS
-#define NEWLINE "\r\n"
-#define NEWLINE_LEN 2
-
-#else
-
-#define UNIX
-#define NEWLINE "\n"
-#define NEWLINE_LEN 1
-
-#endif
-
 int mod(int a, int b) {
   return ((a % b) + b) % b;
+}
+
+#define MAX(x, y) ((x) < (y) ? (y) : (x))
+
+DefArray(uint64_t);
+typedef Array(uint64_t) Bit_Vector;
+
+#define BIT_VECTOR_MASK 0x3F
+#define BIT_VECTOR_SHIFT 6
+#define BIT_VECTOR_WORD 64
+
+Bit_Vector make_bit_vector(int num_of_elements) {
+  int size = 1 + (num_of_elements / BIT_VECTOR_WORD);
+  uint64_t *backing = calloc(size, sizeof(uint64_t));
+  assert(backing);
+  Bit_Vector bv = {
+    .arr = backing,
+    .size = num_of_elements,
+    .is_heap_allocated = true,
+  };
+  return bv;
+}
+
+void delete_bit_vector(Bit_Vector *bv) {
+  assert(bv->is_heap_allocated);
+  free(bv->arr);
+  bv->arr = NULL;
+  bv->size = 0;
+  bv->is_heap_allocated = false;
+}
+
+void set_bit(Bit_Vector *bv, int index) {
+  assert(index < bv->size);
+  bv->arr[index >> BIT_VECTOR_SHIFT] |= (((uint64_t) 1) << (index & BIT_VECTOR_MASK));
+}
+
+void clear_bit(Bit_Vector *bv, int index) {
+  assert(index < bv->size);
+  bv->arr[index >> BIT_VECTOR_SHIFT] &= ~(((uint64_t) 1) << (index & BIT_VECTOR_MASK));
+}
+
+bool test_bit(Bit_Vector *bv, int index) {
+  assert(index < bv->size);
+  return (bv->arr[index >> BIT_VECTOR_SHIFT] & (((uint64_t) 1) << (index & BIT_VECTOR_MASK))) != 0;
 }
