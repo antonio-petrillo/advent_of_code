@@ -165,14 +165,53 @@ void parse_input(String *str, Array(Token) *tokens) {
   tokens->size = push_idx;
 }
 
+
+void dfs(Array(Token) *tokens, Display start, Bit_Vector *bv) {
+  /* NOTE(nto):
+   * I've had a stack overflow so I "implemented" the recursion by myself
+   * a clearer approach would have been a dynamic array, but memory is cheap
+   * (if you bought pre july 2026 which I did) hence I allocate an overkill
+   * stack
+   */
+  Display *_mem = calloc(1000000000, sizeof(Display));
+  assert(_mem);
+
+  Array(int) stack = {
+    .is_heap_allocated = true,
+    .size = 1000000000,
+    .arr = _mem,
+  };
+
+  int top = 0;
+  stack.arr[top++] = start;
+  set_bit(bv, start);
+
+  while (top > 0) {
+    Display display = stack.arr[--top];
+
+    for (int i = 0; i < tokens->size; i++) {
+      Display next = display;
+      run_instr(&next, &tokens->arr[i]);
+
+      if (next >= bv->size) continue;
+      if (test_bit(bv, next)) continue;
+
+      set_bit(bv, next);
+      stack.arr[top++] = next;
+    }
+
+  }
+
+  free (_mem);
+}
+
 int main () {
   String input = read_input_for_day(05);
-  const int SIZE = 10;
-  Token backing[SIZE];
+  Token backing[10];
   memset(backing, 0, sizeof(backing));
   Array(Token) tokens = {
     .is_heap_allocated = false,
-    .size = SIZE,
+    .size = 10,
     .arr = backing,
   };
 
@@ -215,6 +254,42 @@ int main () {
     SOL1(05, "sum => %d\n", sum);
   }
 
+  { // part 2
+    Bit_Vector bv = make_bit_vector(10000); // NOTE(nto): hard cap
+    set_bit(&bv, 0); // NOTE(nto): not needed
+
+    for (int i = 0; i < tokens.size; i++) {
+      Display start = 0;
+      Token *tok = &tokens.arr[i];
+
+      switch (tok->kind) {
+      case NUM:
+        start = tok->nums[0];
+        break;
+
+      case ARROW:
+        if (tok->nums[0] == 0) {
+          start = tok->nums[1];
+        }
+        break;
+
+      case MUL: case DIV: case OCT: case BKSP:
+        continue;
+      }
+      dfs(&tokens, start, &bv);
+    }
+
+    int sum = 0;
+
+    for (int i = 0; i < bv.size; i++) {
+      if (test_bit(&bv, i)) {
+        sum += i;
+      }
+    }
+    delete_bit_vector(&bv);
+
+    SOL2(05, "sum => %d\n", sum);
+  }
 
   return 0;
 }
