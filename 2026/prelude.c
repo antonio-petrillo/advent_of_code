@@ -68,6 +68,17 @@ DefArray(float);
 #define Array(T) Array_of_##T
 typedef Array_of_char String;
 
+String string_view(String str, int from, int to) {
+  assert(from < to);
+  assert(from >= 0 && from <= str.size && to <= str.size);
+  String res = {
+    .is_heap_allocated = str.is_heap_allocated,
+    .size = to - from,
+    .arr = str.arr + from,
+  };
+  return res;
+}
+
 Array(char) read_entire_file(const char *filename) {
   printf("file: %s\n", filename);
   FILE *fp = fopen(filename, "rb");
@@ -114,7 +125,7 @@ Array(char) read_input_for_day(int day) {
   return input;
 }
 
-Array(char) inline_input(char *str) {
+String inline_input(char *str) {
   Array(char) arr = {false, strlen(str) + 1, str};
   return arr;
 }
@@ -127,7 +138,7 @@ typedef struct {
   Array(char) lines;
 } Line_Iterator;
 
-Line_Iterator init_line_iterator(Array(char) lines) {
+Line_Iterator init_line_iterator(String lines) {
   Line_Iterator li = {
     .exhausted = false,
     .lines = lines,
@@ -155,11 +166,19 @@ bool next_line(Line_Iterator *li, String *str, int max_capacity) {
   const char *start = &li->lines.arr[li->index];
   while (li->index < li->lines.size) {
     char ch = li->lines.arr[li->index++];
-    if (ch == '\r' || ch == '\n') {
+    if (ch == '\r'){
+      li->index++;
+      break;
+    }
+    if (ch == '\n') {
       break;
     }
   }
+#if defined(WINDOWS)
+  int size = (int)(&li->lines.arr[li->index] - start - 1);
+#else
   int size = (int)(&li->lines.arr[li->index] - start);
+#endif
   assert(size <= max_capacity);
   memcpy(str->arr, start, size - 1);
   str->arr[size - 1] = 0;
@@ -169,6 +188,27 @@ bool next_line(Line_Iterator *li, String *str, int max_capacity) {
 
 int mod(int a, int b) {
   return ((a % b) + b) % b;
+}
+
+int parse_int_from_string(String *str) {
+  int sign = 1, start = 0, res = 0;
+  for (; start < str->size; start++) {
+    char ch = str->arr[start];
+    assert(ch >= '0' && ch <= '9' || ch == '-');
+
+    if (ch >= '0' && ch <= '9') {
+      break;
+    }
+
+    sign *= -1;
+  }
+  assert(start < str->size);
+  for (int i = start; i < str->size; i++) {
+    char ch = str->arr[i];
+    assert(ch >= '0' && ch <= '9');
+    res = res * 10 + (ch - '0');
+  }
+  return sign * res;
 }
 
 #define MAX(x, y) ((x) >= (y) ? (x) : (y))
@@ -221,26 +261,26 @@ bool test_bit(Bit_Vector *bv, int index) {
 
 /* NOTE(nto):
  * I tried to avoid dynamic data structures up until day 06 but I can't came up with a strategy to predict
- * how many adjacnets and number ther could be.
+ * how many adjacents and number ther could be.
  */
-
 typedef struct Buf_Hdr {
-    int len;
-    int cap;
-    char buf[];
+  int len; // used in dynamic array + stack
+  int cap;
+  int head_idx; // used in a queue
+  char buf[];
 } Buf_Hdr;
 
 #define buf__hdr(b) ((Buf_Hdr *)((char *)(b) - offsetof(Buf_Hdr, buf)))
 
 #define buf_len(b) ((b) ? buf__hdr(b)->len : 0)
 #define buf_cap(b) ((b) ? buf__hdr(b)->cap : 0)
+#define buf_head_idx(b) ((b) ? buf__hdr(b)->head_idx : 0)
 #define buf_end(b) ((b) + buf_len(b))
 #define buf_sizeof(b) ((b) ? buf_len(b)*sizeof(*b) : 0)
 
 #define buf_free(b) ((b) ? (free(buf__hdr(b)), (b) = NULL) : 0)
 #define buf_fit(b, n) ((n) <= buf_cap(b) ? 0 : ((b) = buf__grow((b), (n), sizeof(*(b)))))
 #define buf_push(b, ...) (buf_fit((b), 1 + buf_len(b)), (b)[buf__hdr(b)->len++] = (__VA_ARGS__))
-#define buf_printf(b, ...) ((b) = buf__printf((b), __VA_ARGS__))
 #define buf_clear(b) ((b) ? buf__hdr(b)->len = 0 : 0)
 
 void *buf__grow(const void *buf, int new_len, int elem_size) {
@@ -252,10 +292,57 @@ void *buf__grow(const void *buf, int new_len, int elem_size) {
   Buf_Hdr *new_hdr;
   if (buf) {
     new_hdr = xrealloc(buf__hdr(buf), new_size);
+
+    if (new_hdr->head_idx > 0) {
+      int last_idx = new_hdr->len - new_hdr->head_idx;
+      memmove(new_hdr->buf,
+              new_hdr->buf + new_hdr->head_idx * elem_size,
+              last_idx * elem_size);
+      new_hdr->head_idx = 0;
+      new_hdr->len = last_idx;
+    }
+
+
   } else {
     new_hdr = xmalloc(new_size);
     new_hdr->len = 0;
+    new_hdr->head_idx = 0;
   }
   new_hdr->cap = new_cap;
   return new_hdr->buf;
 }
+
+void buf__queue_pack(void *buf, int elem_size) {
+  if (!buf) return;
+
+  Buf_Hdr *h = buf__hdr(buf);
+
+  if (h->head_idx >= h->len) {
+    h->len = 0;
+    h->head_idx = 0;
+  } else if (h->len >= h->cap && h->head_idx * 2 >= h->len) {
+    memmove(h->buf, h->buf + h->head_idx * elem_size,
+            (h->len - h->head_idx) * elem_size);
+    h->len -= h->head_idx;
+    h->head_idx = 0;
+  }
+}
+
+#define stack_is_empty(s) (buf_len(s) == 0)
+#define stack_top(s) (assert(!stack_is_empty(s)), (s)[buf_len(s)->len - 1])
+#define stack_pop(s) (assert(!stack_is_empty(s)), (s)[--buf__hdr(s)->len])
+#define stack_len buf_len
+#define stack_push buf_push
+#define stack_free buf_free
+
+#define queue_len(q) (buf_len(q) - buf_head_idx(q))
+#define queue_is_empty(q) (queue_len(q) == 0)
+#define queue_head(q) (assert(!queue_is_empty(q)), (q)[buf_head_idx(q)])
+#define queue_tail(q) (assert(!queue_is_empty(q)), (q)[buf_len(q) - 1])
+#define queue_enqueue(q, ...) (buf__queue_pack((q), (sizeof(*(q)))), buf_push((q), __VA_ARGS__))
+#define queue_dequeue(q) (assert(!queue_is_empty(q)), (q)[buf__hdr(q)->head_idx++])
+#define queue_begin(q) ((q) + buf_head_idx(q))
+#define queue_free buf_free
+
+#define queue_push queue_enqueue
+#define queue_pop queue_dequeue
