@@ -203,13 +203,14 @@ int parse_int_from_string(String *str) {
   int sign = 1, start = 0, res = 0;
   for (; start < str->size; start++) {
     char ch = str->arr[start];
-    assert(ch >= '0' && ch <= '9' || ch == '-');
+    assert(ch >= '0' && ch <= '9' || ch == '-' || ch == '+');
 
     if (ch >= '0' && ch <= '9') {
       break;
     }
 
-    sign *= -1;
+    if (ch == '-')
+      sign *= -1;
   }
   assert(start < str->size);
   for (int i = start; i < str->size; i++) {

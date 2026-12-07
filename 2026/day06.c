@@ -186,6 +186,7 @@ int main() {
       if (buf_len(graph.entries[i].adjacents) == 2 && distances_from_corner[i] < grid_size) {
         grid_size = distances_from_corner[i];
         other_corner = i;
+        break;
       }
     }
     int *distances_from_other_corner = xcalloc(graph.size, sizeof(int));
@@ -208,14 +209,15 @@ int main() {
 #endif
 
     for (int transform = 0; transform < 8; transform++) {
-      Pos o1 = orient(absolute[1], transform);
-      Pos offset = {control_points[1].x - o1.x, control_points[1].y - o1.y};
-      Pos p2 = sum_pos(orient(absolute[2], transform), offset);
-      Pos p3 = sum_pos(orient(absolute[3], transform), offset);
+      Pos ligth_1 = orient(absolute[1], transform);
+      Pos offset = {control_points[1].x - ligth_1.x, control_points[1].y - ligth_1.y};
+      Pos ligth_2 = sum_pos(orient(absolute[2], transform), offset);
+      Pos ligth_3 = sum_pos(orient(absolute[3], transform), offset);
 
-      if (p2.x == control_points[2].x && p2.y == control_points[2].y &&
-          p3.x == control_points[3].x && p3.y == control_points[3].y) {
+      if (ligth_2.x == control_points[2].x && ligth_2.y == control_points[2].y &&
+          ligth_3.x == control_points[3].x && ligth_3.y == control_points[3].y) {
         Pos r = sum_pos(orient(absolute[target], transform), offset);
+
         SOL2(06, "%d is at %d,%d\n", target, r.x, r.y);
         break;
       }
