@@ -1,4 +1,4 @@
-/* #define TEST_MODE */
+#define TEST_MODE
 #include "prelude.c"
 
 typedef struct {
@@ -8,22 +8,27 @@ typedef struct {
 
 typedef struct {
   int size;
-  Bit_Vector m;
+  Entry *entries;
 } Graph;
 
-int pos_to_index(Pos pos, int row_size) {
-  int index = pos.y * row_size + pos.x;
-  assert(index < row_size);
-  return index;
+int entry_cmp(const void *e1, const void *e2) {
+  const Entry *_e1 = (const Entry *) e1;
+  const Entry *_e2 = (const Entry *) e2;
+  return _e1->id - _e2->id;
 }
 
 int main() {
   String input = read_input_for_day(06);
-  Graph graph = (Graph){-1, (Bit_Vector){0}};
+  Graph graph = (Graph){-1, NULL};
 
   { // input parsing
 
-    Entry *_graph = NULL;
+    /* NOTE(nto):
+     * My old implementation was quite wasteful, the input is a very sparse graph,
+     * each entry has at most 4 adjacents.
+     *
+     * Before continuing I prefer to fix this right now.
+     */
     char backing[128];
     String str = {
       .is_heap_allocated = false,
@@ -35,8 +40,8 @@ int main() {
     while (next_line(&li, &str, 128)) {
       int i = 0;
       Entry _entry = (Entry){-1, NULL};
-      buf_push(_graph, _entry);
-      Entry *entry = &_graph[buf_len(_graph) - 1];
+      buf_push(graph.entries, _entry);
+      Entry *entry = &graph.entries[buf_len(graph.entries) - 1];
 
       for (; i < str.size; i++) {
         if (str.arr[i] == '-') {
@@ -65,62 +70,53 @@ int main() {
       }
     }
 
-    graph.size++; // indexes start from 1
-    graph.m = make_bit_vector(graph.size * graph.size);
-    for (Entry *e = _graph; e < buf_end(_graph); e++) {
+    graph.size++;
 
-      for (int *iter = e->adjacents; iter < buf_end(e->adjacents); iter++) {
-        int idx = e->id * graph.size + *iter;
-        set_bit(&graph.m, idx);
-        idx = *iter * graph.size + e->id;
-        set_bit(&graph.m, idx);
-      }
-
-      buf_free(e->adjacents);
+    Entry *entries = xcalloc(graph.size, sizeof(Entry));
+    for (int i = 0; i < graph.size; i++) {
+      entries[i].id = i;
     }
-    buf_free(_graph);
+
+    for (Entry *e = graph.entries; e < buf_end(graph.entries); e++) {
+      for (int *adj = e->adjacents; adj < buf_end(e->adjacents); adj++) {
+        buf_push(entries[e->id].adjacents, *adj);
+        buf_push(entries[*adj].adjacents, e->id);
+      }
+    }
+
+    // NOTE(nto): now graph.entries is no more a stretchy buffer
+    buf_free(graph.entries);
+    graph.entries = entries;
   }
 
   { // part 1
-    int id = -1;
-
-    int *queue = NULL;
+    Entry *queue = NULL;
     Bit_Vector seen = make_bit_vector(graph.size);
 
     for (int i = 0; i < graph.size; i++) {
-      int adj_count = 0;
-      for (int j = 0; j < graph.size; j++) {
-        int idx = i * graph.size + j;
-        if (test_bit(&graph.m, idx)) {
-          adj_count++;
-        }
-      }
+      Entry *e = &graph.entries[i];
+      int adj_count = buf_len(e->adjacents);
 
       if (adj_count == 2) {
-        queue_enqueue(queue, i);
-        set_bit(&seen, i);
+        queue_push(queue, *e);
+        set_bit(&seen, e->id);
       }
     }
 
     while (queue_len(queue) > 1) {
-      int start = queue_dequeue(queue);
+      Entry from = queue_pop(queue);
 
-      for (int i = 0; i < graph.size; i++) {
-        int idx = start * graph.size + i;
-        /* NOTE(nto):
-         * First I check that this is an edge in the graph
-         * and then I check that the destination vertex has not yet been seen
-         */
-        if (test_bit(&graph.m, idx) && !test_bit(&seen, i)) {
-          set_bit(&seen, i);
-          queue_enqueue(queue, i);
+      for (int *adj = from.adjacents; adj < buf_end(from.adjacents); adj++) {
+        if (!test_bit(&seen, *adj)) {
+          set_bit(&seen, *adj);
+          queue_push(queue, graph.entries[*adj]);
         }
       }
     }
 
     delete_bit_vector(&seen);
 
-    SOL1(06, "center id: %d\n", queue_dequeue(queue));
+    SOL1(06, "center id: %d\n", queue_pop(queue).id);
     queue_free(queue);
   }
 

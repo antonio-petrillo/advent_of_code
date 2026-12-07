@@ -332,6 +332,7 @@ void buf__queue_pack(void *buf, int elem_size) {
 #define stack_top(s) (assert(!stack_is_empty(s)), (s)[buf_len(s)->len - 1])
 #define stack_pop(s) (assert(!stack_is_empty(s)), (s)[--buf__hdr(s)->len])
 #define stack_len buf_len
+#define stack_clear buf_clean
 #define stack_push buf_push
 #define stack_free buf_free
 
@@ -342,6 +343,7 @@ void buf__queue_pack(void *buf, int elem_size) {
 #define queue_enqueue(q, ...) (buf__queue_pack((q), (sizeof(*(q)))), buf_push((q), __VA_ARGS__))
 #define queue_dequeue(q) (assert(!queue_is_empty(q)), (q)[buf__hdr(q)->head_idx++])
 #define queue_begin(q) ((q) + buf_head_idx(q))
+#define queue_clear(q) ((q) ? (buf__hdr(q)->len = 0, buf__hdr(q)->head_idx = 0) : 0)
 #define queue_free buf_free
 
 #define queue_push queue_enqueue
