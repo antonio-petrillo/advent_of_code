@@ -1,4 +1,4 @@
-#define TEST_MODE
+/* #define TEST_MODE */
 #include "prelude.c"
 
 typedef struct {
@@ -16,6 +16,17 @@ int entry_cmp(const void *e1, const void *e2) {
   const Entry *_e2 = (const Entry *) e2;
   return _e1->id - _e2->id;
 }
+
+typedef enum {
+  X_FIRST,
+  Y_FIRST,
+  STRATEGY_COUNT,
+} Strategy;
+
+Pos strategies_moves[STRATEGY_COUNT][4] = {
+  {{1, 0}, {0, 1}, {-1, 0}, {0, -1}},
+  {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}
+};
 
 int main() {
   String input = read_input_for_day(06);
@@ -118,6 +129,72 @@ int main() {
 
     SOL1(06, "center id: %d\n", queue_pop(queue).id);
     queue_free(queue);
+  }
+
+#if defined(TEST_MODE)
+  printf("In test mode part 2 cannot be executed\n");
+  exit(0);
+#endif
+
+  { // part 2
+
+    Pos *grid = xcalloc(graph.size, sizeof(Pos));
+    Entry *queue = NULL;
+
+    typedef struct control_point {
+      int id;
+      Pos pos;
+    } Control_Point;
+    Control_Point control_points[3] = {{1, (Pos){47, 30}}, {2, (Pos){29, 59}}, {3, (Pos){56, 35}}};
+
+    int corners[4] = {0, 0, 0, 0};
+
+    for (int i = 0; i < 3; i++) {
+      Control_Point cp = control_points[i];
+      printf("id: %d {", cp.id);
+      for (int *adj = graph.entries[cp.id].adjacents; adj < buf_end(graph.entries[cp.id].adjacents); adj++) {
+        printf("%d, ", *adj);
+      }
+      puts("}");
+    }
+
+    Pos *plane = xcalloc(graph.size, sizeof(Pos));
+    for (int i = 0; i < 3; i++) {
+      Control_Point control = control_points[i];
+      for (Strategy strat = X_FIRST; strat < STRATEGY_COUNT; strat++) {
+        Pos *strat_moves = strategies_moves[strat];
+        int strat_idx = 0;
+
+        plane[control.id] = control.pos;
+
+        queue_clear(queue);
+        Bit_Vector seen = make_bit_vector(graph.size);
+        queue_push(queue, graph.entries[control.id]);
+
+        while (!queue_is_empty(queue)) {
+          Entry from = queue_pop(queue);
+
+          for (int *to = from.adjacents; to < buf_end(from.adjacents); to++) {
+            if (!test_bit(&seen, *to)) {
+              set_bit(&seen, *to);
+              queue_push(queue, graph.entries[*to]);
+              plane[*to] = sum_pos(plane[from.id], strat_moves[strat_idx]);
+              strat_idx = (strat_idx + 1) & 3;
+            }
+          }
+        }
+
+        delete_bit_vector(&seen);
+
+        for (int i = 0; i < 3; i++) {
+          struct control_point point = control_points[i];
+          Pos pos = plane[2026];
+          if (pos.x == point.pos.x && pos.y == point.pos.y) {
+            printf("2026 position: %d,%d\n", pos.x, pos.y);
+          }
+        }
+      }
+    }
   }
 
   return 0;

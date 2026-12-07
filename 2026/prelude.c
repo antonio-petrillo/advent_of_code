@@ -132,6 +132,14 @@ String inline_input(char *str) {
 
 typedef struct { int x, y; } Pos;
 
+Pos sum_pos(Pos p1, Pos p2) {
+  Pos res = {
+    .x = p1.x + p2.x,
+    .y = p1.y + p2.y,
+  };
+  return res;
+}
+
 typedef struct {
   bool exhausted;
   int index;
