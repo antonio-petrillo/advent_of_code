@@ -11,23 +11,6 @@ typedef struct {
   Entry *entries;
 } Graph;
 
-int entry_cmp(const void *e1, const void *e2) {
-  const Entry *_e1 = (const Entry *) e1;
-  const Entry *_e2 = (const Entry *) e2;
-  return _e1->id - _e2->id;
-}
-
-typedef enum {
-  X_FIRST,
-  Y_FIRST,
-  STRATEGY_COUNT,
-} Strategy;
-
-Pos strategies_moves[STRATEGY_COUNT][4] = {
-  {{1, 0}, {0, 1}, {-1, 0}, {0, -1}},
-  {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}
-};
-
 void bfs(Graph *g, int src, int *distances) {
   assert(distances != NULL);
   memset(distances, -1, sizeof(int) * g->size);
