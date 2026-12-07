@@ -28,6 +28,38 @@ Pos strategies_moves[STRATEGY_COUNT][4] = {
   {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}
 };
 
+void bfs(Graph *g, int src, int *distances) {
+  assert(distances != NULL);
+  memset(distances, -1, sizeof(int) * g->size);
+  distances[src] = 0;
+  int *queue = NULL;
+  queue_push(queue, src);
+
+  while (!queue_is_empty(queue)) {
+    int from = queue_pop(queue);
+    for (int *to = g->entries[from].adjacents;
+         to < buf_end(g->entries[from].adjacents);
+         to++) {
+      if (distances[*to] < 0) {
+        distances[*to]  = distances[from] + 1;
+        queue_push(queue, *to);
+      }
+    }
+  }
+
+  queue_free(queue);
+}
+
+Pos orient(Pos pos, int transform) {
+  if (transform & 4) {
+    pos.x = -pos.x;
+  }
+  for (int i = 0; i < (transform & 3); i++) {
+    pos = (Pos){.x = -pos.y, .y = pos.x};
+  }
+  return pos;
+}
+
 int main() {
   String input = read_input_for_day(06);
   Graph graph = (Graph){-1, NULL};
@@ -131,70 +163,65 @@ int main() {
     queue_free(queue);
   }
 
+  { // part 2
+    int corner = -1;
+    for (int i = 0; i < graph.size; i++) {
+      Entry *e = &graph.entries[i];
+      int adj_count = buf_len(e->adjacents);
+
+      if (adj_count == 2) {
+        corner = i;
+        break;
+      }
+    }
+
+    int *distances_from_corner = xcalloc(graph.size, sizeof(int));
+    bfs(&graph, corner, distances_from_corner);
+
+    int other_corner = -1;
+    int grid_size = INT_MAX;
+
+    for (int i = 0; i < graph.size; i++) {
+      if (i == corner) continue;
+      if (buf_len(graph.entries[i].adjacents) == 2 && distances_from_corner[i] < grid_size) {
+        grid_size = distances_from_corner[i];
+        other_corner = i;
+      }
+    }
+    int *distances_from_other_corner = xcalloc(graph.size, sizeof(int));
+    bfs(&graph, other_corner, distances_from_other_corner);
+
+    Pos *absolute = xcalloc(graph.size, sizeof(Pos));
+    for (int i = 0; i < graph.size; i++) {
+      if (distances_from_corner[i] < 0) continue;
+
+      int v = (distances_from_corner[i] + distances_from_other_corner[i] - grid_size) / 2;
+      absolute[i] = (Pos){distances_from_corner[i] - v, v};
+    }
+
 #if defined(TEST_MODE)
-  printf("In test mode part 2 cannot be executed\n");
-  exit(0);
+    Pos control_points[4] = {{0, 0}, {11, 20}, {10, 22}, {12, 20}};
+    int target = 7;
+#else
+    Pos control_points[4] = {{0, 0}, {47, 30}, {29, 59}, {56, 35}};
+    int target = 2026;
 #endif
 
-  { // part 2
+    for (int transform = 0; transform < 8; transform++) {
+      Pos o1 = orient(absolute[1], transform);
+      Pos offset = {control_points[1].x - o1.x, control_points[1].y - o1.y};
+      Pos p2 = sum_pos(orient(absolute[2], transform), offset);
+      Pos p3 = sum_pos(orient(absolute[3], transform), offset);
 
-    Pos *grid = xcalloc(graph.size, sizeof(Pos));
-    Entry *queue = NULL;
-
-    typedef struct control_point {
-      int id;
-      Pos pos;
-    } Control_Point;
-    Control_Point control_points[3] = {{1, (Pos){47, 30}}, {2, (Pos){29, 59}}, {3, (Pos){56, 35}}};
-
-    int corners[4] = {0, 0, 0, 0};
-
-    for (int i = 0; i < 3; i++) {
-      Control_Point cp = control_points[i];
-      printf("id: %d {", cp.id);
-      for (int *adj = graph.entries[cp.id].adjacents; adj < buf_end(graph.entries[cp.id].adjacents); adj++) {
-        printf("%d, ", *adj);
+      if (p2.x == control_points[2].x && p2.y == control_points[2].y &&
+          p3.x == control_points[3].x && p3.y == control_points[3].y) {
+        Pos r = sum_pos(orient(absolute[target], transform), offset);
+        SOL2(06, "%d is at %d,%d\n", target, r.x, r.y);
+        break;
       }
-      puts("}");
+
     }
 
-    Pos *plane = xcalloc(graph.size, sizeof(Pos));
-    for (int i = 0; i < 3; i++) {
-      Control_Point control = control_points[i];
-      for (Strategy strat = X_FIRST; strat < STRATEGY_COUNT; strat++) {
-        Pos *strat_moves = strategies_moves[strat];
-        int strat_idx = 0;
-
-        plane[control.id] = control.pos;
-
-        queue_clear(queue);
-        Bit_Vector seen = make_bit_vector(graph.size);
-        queue_push(queue, graph.entries[control.id]);
-
-        while (!queue_is_empty(queue)) {
-          Entry from = queue_pop(queue);
-
-          for (int *to = from.adjacents; to < buf_end(from.adjacents); to++) {
-            if (!test_bit(&seen, *to)) {
-              set_bit(&seen, *to);
-              queue_push(queue, graph.entries[*to]);
-              plane[*to] = sum_pos(plane[from.id], strat_moves[strat_idx]);
-              strat_idx = (strat_idx + 1) & 3;
-            }
-          }
-        }
-
-        delete_bit_vector(&seen);
-
-        for (int i = 0; i < 3; i++) {
-          struct control_point point = control_points[i];
-          Pos pos = plane[2026];
-          if (pos.x == point.pos.x && pos.y == point.pos.y) {
-            printf("2026 position: %d,%d\n", pos.x, pos.y);
-          }
-        }
-      }
-    }
   }
 
   return 0;

@@ -6,6 +6,7 @@
 #include <inttypes.h>
 #include <errno.h>
 #include <stdarg.h>
+#include <limits.h>
 
 void *xcalloc(size_t num_elems, size_t elem_size) {
   void *ptr = calloc(num_elems, elem_size);
