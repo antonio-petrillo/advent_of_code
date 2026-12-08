@@ -39,13 +39,6 @@ void print_node(Node node) {
   }
 }
 
-typedef struct ast_node {
-  bool resolved;
-  OP kind;
-  Pos pos;
-  struct ast_node *children;
-} AST_Node;
-
 Pos compute_position_of_id(Map *entities, const char *label) {
   Map *entry = shgetp_null(entities, label);
   if (!entry) {
@@ -91,9 +84,90 @@ Pos compute_position_of_id(Map *entities, const char *label) {
   return (Pos){-1, -1};
 }
 
+typedef struct {
+  const char *key;
+  int value;
+} Map_Id;
+
+int assign_id(Map_Id **ids, const char *key) {
+  int idx = shgeti(*ids, key);
+  if (idx >= 0) {
+    return (*ids)[idx].value;
+  }
+  int id = (int) shlen(*ids);
+  shput(*ids, key, id);
+  return id;
+}
+
+void solve(double *matrix, int m, int n, int target, Pos *result) {
+  int w = n + 2;
+  int *pivot_col = xcalloc(n, sizeof(int));
+  int rank = 0;
+
+  for (int c = 0; c < n && rank < m; c++) {
+    int p = rank;
+    double mv = fabs(matrix[p * w + c]);
+    for (int i = rank + 1; i < m; i++) {
+      if (fabs(matrix[i * w + c]) > mv) {
+        mv = fabs(matrix[i * w + c]);
+        p = i;
+      }
+    }
+    if (mv < 1e-9) continue;
+
+    if (p != rank) {
+      for (int j = 0; j < w; j++) {
+        double t = matrix[p * w + j];
+        matrix[p * w + j] = matrix[rank * w + j];
+        matrix[rank * w + j] = t;
+      }
+    }
+
+    double d = matrix[rank * w + c];
+    for (int j = 0; j < w; j++) {
+      matrix[rank * w + j] /= d;
+    }
+
+    for (int i = 0; i < m; i++) {
+      if (i == rank) continue;
+
+      double f = matrix[i * w + c];
+      if (f != 0) {
+        for (int j = 0; j < w; j++) {
+          matrix[i * w + j] -= f * matrix[rank * w + j];
+        }
+      }
+    }
+    pivot_col[rank++] = c;
+  }
+
+  bool ok = false;
+  for (int r = 0; r < rank; r++) {
+    if (pivot_col[r] != target) continue;
+    ok = true;
+    for (int j = 0; j < n; j++) {
+      if (j != target && fabs(matrix[r * w + j]) > 1e-9) {
+        ok = false;
+      }
+    }
+    result->x = (int) llround(matrix[r * w + n]);
+    result->y = (int) llround(matrix[r * w + n + 1]);
+  }
+  free(pivot_col);
+  if (!ok) {
+    *result = (Pos){-1, -1};
+  }
+}
+
 int main() {
   String input = read_input_for_day(07);
   Map *entities = NULL;
+  Map_Id *ids = NULL;
+  sh_new_arena(ids);
+  int m = 0;
+  int n = 0;
+  int w = 0;
+  double *matrix;
 
   { // parsing input
     char _str[128];
@@ -247,6 +321,7 @@ int main() {
             if (str.arr[start] == 'a') {
               start += 4;
             }
+            i = -1;
           }
         }
 
@@ -263,14 +338,56 @@ int main() {
       buf_push(entry->value, node);
     }
 
-#ifdef TEST_MODE
     for (ptrdiff_t entity = 0; entity < shlen(entities); entity++) {
       for (Node *value = entities[entity].value; value < buf_end(entities[entity].value); value++) {
+#ifdef TEST_MODE
         print_node(*value);
+#endif
+        assign_id(&ids, value->label);
+        switch (value->kind) {
+        case FROM:
+          assign_id(&ids, value->others[0]);
+          break;
+        case BETWEEN:
+          assign_id(&ids, value->others[0]);
+          assign_id(&ids, value->others[1]);
+          break;
+        }
+        m++;
       }
     }
-#endif
 
+    n = (int) shlen(ids);
+    w = n + 2;
+    matrix = xcalloc(m * w, sizeof(double));
+
+    int row = 0;
+    for (ptrdiff_t entity = 0; entity < shlen(entities); entity++) {
+      for (Node *node = entities[entity].value; node < buf_end(entities[entity].value); node++) {
+        double *r = &matrix[row * w];
+        int c = assign_id(&ids, node->label);
+
+        switch (node->kind) {
+        case AT:
+          r[c]     += 1;
+          r[n]     = node->pos.x;
+          r[n + 1] = node->pos.y;
+          break;
+        case FROM:
+          r[c]     += 1;
+          r[assign_id(&ids, node->others[0])] -= 1;
+          r[n]     = node->pos.x;
+          r[n + 1] = node->pos.y;
+          break;
+        case BETWEEN:
+          r[c] += 2;
+          r[assign_id(&ids, node->others[0])] -= 1;
+          r[assign_id(&ids, node->others[1])] -= 1;
+          break;
+        }
+        row++;
+      }
+    }
   }
 
   { // part 1
@@ -285,15 +402,34 @@ int main() {
    * using only the last duplicate per entry, now for part 2 this is not enough.
    *
    * I should change my logic to consider all the duplicates for a node.
+   *
+   * Again I can't figure out how to solve part 2, taking a look at aoc reddit I saw how many
+   * people approached the proble writing a gaussian elimination.
+   *
+   * By myself I've already found the equations for the instructions.
+   * My approach was to compute the id until all are resolved.
+   * If I had explore an unknown node in which the neighbours are already resolved
+   * I can deduce the position of that node.
+   *
+   * Let A and B be known position and C the unknown, OFF the offset for a FROM instr.
+   * |  Instr  |   Formulae  |
+   * |---------|-------------|
+   * |      AT | C = A       |
+   * |    FROM | C = A + OFF |
+   * | BETWEEN | C = 2A - B  |
+   * |---------|-------------|
+   *
+   * With these I can build a system of equation and solve for 'X'.
    */
   { // part 2
-    for (int entity = 0; entity < shlen(entities); entity++) {
-      const char *key = entities[entity].key;
-      compute_position_of_id(entities, key);
-    }
+    int x_idx = shgeti(ids, "X");
+    assert(x_idx >= 0);
 
-    Node *big_x = shget(entities, "X");
-    SOL2(07, "big_x is at %d,%d\n", big_x->pos.x, big_x->pos.y);
+    Pos result = {-1, -1};
+    solve(matrix, m, n, ids[x_idx].value, &result);
+    assert(result.x != -1 && result.y != -1);
+
+    SOL2(7, "X is at %d,%d\n", result.x, result.y);
   }
 
   return 0;

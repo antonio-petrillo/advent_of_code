@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <stdarg.h>
 #include <limits.h>
+#include <math.h>
 
 #define STB_DS_IMPLEMENTATION
 #include "deps/stb_ds.h"
