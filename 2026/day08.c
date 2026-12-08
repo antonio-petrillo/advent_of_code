@@ -7,6 +7,30 @@ typedef struct {
   int length;
 } Input;
 
+
+int64_t length_after_n_steps(int64_t seed_size, int64_t n) {
+    return seed_size + n * (n + 1) / 2;
+}
+
+int64_t solve_quadratic(int64_t seed_size, int64_t at) {
+    if (at < seed_size) return 0;
+
+    double x = sqrt(0.25 + 2.0 * (double)(at - seed_size + 1)) - 0.5;
+    int64_t N = (int64_t)ceil(x);
+
+    return N;
+}
+
+char get_char_at_step(String seed, uint64_t at) {
+  while (at >= seed.size) {
+    int64_t step = solve_quadratic(seed.size, at);
+    int64_t prev = length_after_n_steps(seed.size, step - 1);
+    int64_t d = at - prev;
+    at = 2 * (step - 1) - d;
+  }
+  return seed.arr[at];
+}
+
 int main() {
   String str_input = read_input_for_day(8);
   Input input = {0};
@@ -33,11 +57,12 @@ int main() {
     input.length = parse_int_from_string(&int_str);
 
     printf("Seed: '%.*s'\n", input.seed.size, input.seed.arr);
-    printf("Start: '" PRIu64 "'\n", input.start);
+    printf("Start: '%" PRIi64 "'\n", input.start);
     printf("Length: '%d'\n\n", input.length);
   }
 
   { // part 1
+    // NOTE(nto): brute force
     char *password = NULL;
     for (int i = 0; i < input.seed.size; i++) {
       buf_push(password, input.seed.arr[i]);
@@ -58,16 +83,17 @@ int main() {
 
   { // part 2
     // NOTE(nto): brute force not viable, who would have thought of that!
-    char *password = NULL;
-    size_t offset = 100000000000000;
+    char *password = xcalloc(input.length, sizeof(char));
+    password[input.length] = 0;
+    int64_t offset = 100000000000000 + (int64_t) input.start - 1;
 
     for (int i = 0; i < input.length; i++) {
-      char ch = 'X';
-      buf_push(password, ch);
+      char ch = get_char_at_step(input.seed, offset + i);
+      password[i] = ch;
     }
-    buf_push(password, 0);
 
     SOL2(8, "password: %s\n", password);
+    free(password);
   }
 
   return 0;
