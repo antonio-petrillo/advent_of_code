@@ -8,6 +8,9 @@
 #include <stdarg.h>
 #include <limits.h>
 
+#define STB_DS_IMPLEMENTATION
+#include "deps/stb_ds.h"
+
 void *xcalloc(size_t num_elems, size_t elem_size) {
   void *ptr = calloc(num_elems, elem_size);
   if (!ptr) {
@@ -45,6 +48,15 @@ void *xmalloc(size_t num_bytes) {
 #define WINDOWS
 #define NEWLINE "\r\n"
 #define NEWLINE_LEN 2
+
+char *strndup(const char *s, size_t n) {
+  char *res = xcalloc(n + 1, sizeof(char));
+  for (int i = 0; i < n; i++) {
+    res[i] = s[i];
+  }
+  res[n] = 0;
+  return res;
+}
 
 #else
 
@@ -197,6 +209,12 @@ bool next_line(Line_Iterator *li, String *str, int max_capacity) {
 
 int mod(int a, int b) {
   return ((a % b) + b) % b;
+}
+
+// NOTE(nto): is like doing 2 complement but reversing the order of the operations
+int iabs(int n) {
+  int mask = n >> (sizeof(int) * 8 - 1);
+  return (n ^ mask) - mask;
 }
 
 int parse_int_from_string(String *str) {
