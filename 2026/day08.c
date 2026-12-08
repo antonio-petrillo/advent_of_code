@@ -16,17 +16,17 @@ int64_t solve_quadratic(int64_t seed_size, int64_t at) {
     if (at < seed_size) return 0;
 
     double x = sqrt(0.25 + 2.0 * (double)(at - seed_size + 1)) - 0.5;
-    int64_t N = (int64_t)ceil(x);
+    int64_t n = (int64_t)ceil(x);
 
-    return N;
+    return n;
 }
 
 char get_char_at_step(String seed, uint64_t at) {
   while (at >= seed.size) {
     int64_t step = solve_quadratic(seed.size, at);
     int64_t prev = length_after_n_steps(seed.size, step - 1);
-    int64_t d = at - prev;
-    at = 2 * (step - 1) - d;
+    int64_t delta = at - prev;
+    at = 2 * (step - 1) - delta;
   }
   return seed.arr[at];
 }
@@ -63,28 +63,19 @@ int main() {
 
   { // part 1
     // NOTE(nto): brute force
-    char *password = NULL;
-    for (int i = 0; i < input.seed.size; i++) {
-      buf_push(password, input.seed.arr[i]);
+    char *password = xcalloc(input.length, sizeof(char));
+    int64_t offset = input.start - 1;
+    for (int i = 0; i < input.length; i++) {
+      char ch = get_char_at_step(input.seed, offset + i);
+      password[i] = ch;
     }
-    int idx = 0;
-    for (int i = 1; buf_len(password) < input.start + input.length; i++) {
-      int j = -1;
-      for (j = idx + i - 1; j >= idx; j--) {
-        buf_push(password, password[j]);
-      }
-      idx += 1;
-    }
-    buf_push(password, 0);
-
-    SOL1(8, "password: %.*s\n", input.length, password + input.start - 1);
-    buf_free(password);
+    SOL1(8, "password: %s\n", password);
+    free(password);
   }
 
   { // part 2
     // NOTE(nto): brute force not viable, who would have thought of that!
     char *password = xcalloc(input.length, sizeof(char));
-    password[input.length] = 0;
     int64_t offset = 100000000000000 + (int64_t) input.start - 1;
 
     for (int i = 0; i < input.length; i++) {
