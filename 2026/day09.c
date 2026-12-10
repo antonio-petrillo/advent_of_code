@@ -177,6 +177,11 @@ uint64_t cost(const Board * const b) {
   return sum;
 }
 
+bool fill_board(Board *b) {
+
+  return false;
+}
+
 int main() {
   String input = read_input_for_day(9);
 
@@ -222,6 +227,10 @@ int main() {
 
     uint64_t sum = cost(&b);
     SOL1(9, "pcb cost: %zu\n", sum);
+  }
+
+  { // part 2
+    fill_board(&b);
   }
 
   return 0;
