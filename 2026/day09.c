@@ -1,4 +1,4 @@
-#define TEST_MODE
+/* #define TEST_MODE */
 #include "prelude.c"
 
 typedef struct {
@@ -27,8 +27,8 @@ uint8_t costs[0x100] = {
 
 typedef enum {
   UP,
-  LEFT,
   DOWN,
+  LEFT,
   RIGHT,
   DIRECTION_COUNT,
 } Direction;
@@ -185,118 +185,174 @@ typedef struct {
   bool value;
 } Seen;
 
-const char *compatibles[0x100] = {
-  ['L'] = "-7J",
-  ['J'] = "7|"
-};
-
-bool is_valid_placing(Board *b, int x, int y) {
-#define CHK_DIR(_dir, _charset) charset_in(char_in_dir(b, x, y, (_dir)), (_charset))
-#define CHK_LEFT CHK_DIR(LEFT, "-FL.")
-#define CHK_RIGHT CHK_DIR(RIGHT, "-J7.")
-#define CHK_UP CHK_DIR(UP, "-F7.")
-#define CHK_DOWN CHK_DIR(DOWN, "|JL.")
+bool valid_piece(Board *b, Pos pos, char ch) {
   bool ok = false;
-  char ch = b->m[board_index(b, x, y)];
-  switch (ch) {
-  case 'L': ok = CHK_UP && CHK_RIGHT; break;
-  case 'J': ok = CHK_UP && CHK_LEFT; break;
-  case 'F': ok  = CHK_RIGHT && CHK_DOWN; break;
-  case '7': ok = CHK_LEFT && CHK_DOWN; break;
-  case '|': ok = CHK_UP && CHK_DOWN; break;
-  case '-': ok = CHK_LEFT && CHK_RIGHT; break;
+  int x = pos.x, y = pos.y;
 
-  default:
-    printf("Unexpected character in '%s' => %c\n", __func__, ch);
-    exit(1);
+  char dirs[DIRECTION_COUNT] = {
+    [UP] = char_in_dir(b, x, y, UP),
+    [DOWN] = char_in_dir(b, x, y, DOWN),
+    [LEFT] = char_in_dir(b, x, y, LEFT),
+    [RIGHT] = char_in_dir(b, x, y, RIGHT),
+  };
+
+  switch (ch) {
+  case '|':
+    ok = (charset_in(dirs[UP], "|F7.") &&
+          charset_in(dirs[DOWN], "|JL.") &&
+          !charset_in(dirs[LEFT], "-FL") &&
+          !charset_in(dirs[RIGHT], "-J7"));
     break;
+  case '-':
+    ok = (!charset_in(dirs[UP], "|F7") &&
+          !charset_in(dirs[DOWN], "|JL") &&
+          charset_in(dirs[LEFT], "-FL.") &&
+          charset_in(dirs[RIGHT], "-J7."));
+    break;
+  case 'J':
+    ok = (charset_in(dirs[UP], "|F7.") &&
+          !charset_in(dirs[DOWN], "|JL") &&
+          charset_in(dirs[LEFT], "-FL.") &&
+          !charset_in(dirs[RIGHT], "-J7"));
+    break;
+  case 'F':
+    ok = (!charset_in(dirs[UP], "|F7") &&
+          charset_in(dirs[DOWN], "|JL.") &&
+          !charset_in(dirs[LEFT], "-FL") &&
+          charset_in(dirs[RIGHT], "-J7."));
+    break;
+  case 'L':
+    ok = (charset_in(dirs[UP], "|F7.") &&
+          !charset_in(dirs[DOWN], "|JL") &&
+          !charset_in(dirs[LEFT], "-FL") &&
+          charset_in(dirs[RIGHT], "-J7."));
+    break;
+  case '7':
+    ok = (!charset_in(dirs[UP], "|F7") &&
+          charset_in(dirs[DOWN], "|JL.") &&
+          charset_in(dirs[LEFT], "-FL.") &&
+          !charset_in(dirs[RIGHT], "-J7"));
+    break;
+  default:
+    fprintf(stderr, "Can't validate char '%c' (at %d, %d) in %s fn\n",
+            ch, x, y, __func__);
+    exit(1);
   }
+
   return ok;
-#undef CHK_DIR
-#undef CHK_LEFT
-#undef CHK_RIGHT
-#undef CHK_UP
-#undef CHK_DOWN
 }
 
-bool fill_island(Board *b, Array(Pos) *missing, int idx) {
-  if (idx >= missing->size) {
-    for (int i = 0; i < missing->size; i++) {
-      Pos pos = missing->arr[i];
-      if (!is_valid_placing(b, pos.x, pos.y)) return false;
-    }
-    return true;
+bool can_connect(char ch, Direction dir) {
+  bool ok = false;
+  switch (ch) {
+  case '|': ok = dir == UP || dir == DOWN; break;
+  case '-': ok = dir == LEFT || dir == RIGHT; break;
+  case 'F': ok = dir == DOWN || dir == RIGHT; break;
+  case 'J': ok = dir == UP || dir == LEFT; break;
+  case 'L': ok = dir == UP || dir == RIGHT; break;
+  case '7': ok = dir == DOWN || dir == LEFT; break;
   }
+  return ok;
+}
 
-  Pos pos = missing->arr[idx];
-  int board_idx = board_index(b, pos.x, pos.y);
-  for (char *ch = "-|F7JL"; *ch; ch++) {
-    b->m[board_idx] = *ch;
-    if (!is_valid_placing(b, pos.x, pos.y)) {
-      b->m[board_idx] = '.';
-      continue;
+Direction opposite(Direction dir) {
+  switch (dir) {
+  case UP: return DOWN;
+  case DOWN: return UP;
+  case RIGHT: return LEFT;
+  case LEFT: return RIGHT;
+  }
+  exit(1);
+}
+
+
+int has_cycle(const Board *b, Pos start) {
+  Direction dir = 0;
+  char start_ch = b->m[board_index(b, start.x, start.y)];
+
+  while (!can_connect(start_ch, dir)) {
+    dir++;
+  }
+  Pos curr = start;
+  int len = 0;
+  while (true) { // NOTE(nto): I know I will find a cycle or an exit for a missplaced piece
+    switch (dir) {
+    case UP:
+      curr.y--;
+      break;
+    case DOWN:
+      curr.y++;
+      break;
+    case LEFT:
+      curr.x--;
+      break;
+    case RIGHT:
+      curr.x++;
+      break;
     }
 
-    if (fill_island(b, missing, idx + 1)) {
+    if (curr.x < 0 || curr.y < 0 || curr.x >= b->size || curr.y >= b->size) {
+      return 0;
+    }
+
+    Direction back = opposite(dir);
+    char ch = b->m[board_index(b, curr.x, curr.y)];
+    if (!can_connect(ch, back)) return 0;
+
+    len++;
+
+    if (curr.x == start.x && curr.y == start.y) {
+      return len;
+    }
+
+    dir = 0;
+    while (dir == back || !can_connect(ch, dir)) {
+      dir++;
+    }
+  }
+  return 0;
+}
+
+bool fill_missing(Board *b, Pos *missing, int idx, int loop_size) {
+  if (idx >= buf_len(missing)) return true;
+
+  Pos pos = missing[idx];
+  int pos_idx = board_index(b, pos.x, pos.y);
+
+  for (const char *ch = "-|F7LJ"; *ch; ch++) {
+    if (!valid_piece(b, pos, *ch)) continue;
+
+    b->m[pos_idx] = *ch;
+    int n = has_cycle(b, pos);
+    if ((n == 0 || n == loop_size) &&
+        fill_missing(b, missing, idx + 1, loop_size)
+       ) {
       return true;
     }
+    b->m[pos_idx] = '.';
   }
+  return false;
 }
 
 void fill_board(Board *b) {
-  Pos *queue = NULL;
+  Pos *missing = NULL;
 
-  int count = 0;
+  int loop_size = b->total_size;
   for (int y = 0; y < b->size; y++) {
     for (int x = 0; x < b->size; x++) {
-      int idx = board_index(b, x, y);
-      if (b->m[idx] != '.') { continue; }
-
-      queue_clear(queue);
-      Pos start = (Pos){.x = x, .y = y};
-      queue_push(queue, start);
-
-      Seen *seen = NULL;
-      hmput(seen, start, true);
-
-      while (!queue_is_empty(queue)) {
-        Pos src = queue_pop(queue);
-
-        for (int dir = 0; dir < DIRECTION_COUNT; dir++) {
-          if (char_in_dir(b, src.x, src.y, dir) != '.') { continue; }
-
-          Pos dst = src;
-          switch (dir) {
-          case UP: dst.y--; break;
-          case DOWN: dst.y++; break;
-          case LEFT: dst.x--; break;
-          case RIGHT: dst.x++; break;
-          }
-          if (hmgeti(seen, dst) >= 0) { continue; }
-          hmput(seen, dst, true);
-          queue_push(queue, dst);
-        }
+      switch (b->m[board_index(b, x, y)]) {
+      case '#':
+        loop_size--;
+        break;
+      case '.':
+        buf_push(missing, (Pos){x, y});
+        break;
       }
-
-      Array(Pos) missing = {
-        .is_heap_allocated = true,
-        .size = hmlen(seen),
-      };
-
-      missing.arr = xmalloc(missing.size * sizeof(Pos));
-      for (int i = 0; i < hmlen(seen); i++) {
-        missing.arr[i] = seen[i].key;
-      }
-
-      hmfree(seen);
-
-      fill_island(b, &missing, 0);
-
-      free(missing.arr);
     }
   }
 
-  queue_free(queue);
+  fill_missing(b, missing, 0, loop_size);
+  buf_free(missing);
 }
 
 int main() {
@@ -349,9 +405,12 @@ int main() {
   { // part 2
     fill_board(&b);
 
-#ifdef TEST_MODE
+#ifdef PRINT_BOARD
     print_board(&b);
 #endif
+
+    uint64_t sum = cost(&b);
+    SOL2(9, "pcb cost: %zu\n", sum);
   }
 
   return 0;

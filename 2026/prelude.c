@@ -75,6 +75,16 @@ char *strndup(const char *s, size_t n) {
     T* arr;                                     \
   } Array_of_##T;
 
+#define ArrayDel(Arr, idx) do {                 \
+    assert((Arr).size > 0);                     \
+    (Arr).arr[(idx)] = (Arr).arr[--(Arr).size]; \
+  } while (0)
+
+#define ArrayRefDel(Arr, idx) do {                      \
+    assert((Arr)->size > 0);                            \
+    (Arr)->arr[(idx)] = (Arr)->arr[--(Arr)->size];      \
+  } while (0)
+
 DefArray(char);
 DefArray(int);
 DefArray(float);
