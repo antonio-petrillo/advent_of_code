@@ -169,7 +169,7 @@ Pos sum_pos(Pos p1, Pos p2) {
 typedef struct {
   bool exhausted;
   int index;
-  Array(char) lines;
+  String lines;
 } Line_Iterator;
 
 Line_Iterator init_line_iterator(String lines) {
@@ -202,9 +202,10 @@ bool next_line(Line_Iterator *li, String *str, int max_capacity) {
     char ch = li->lines.arr[li->index++];
     if (ch == '\r'){
       li->index++;
-      break;
+      ch = li->lines.arr[li->index++];
     }
     if (ch == '\n') {
+      li->index++;
       break;
     }
   }
